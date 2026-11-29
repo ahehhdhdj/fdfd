@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto Shortcut Maker</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f5f6f8;
+      color: #18181b;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #e4e4e7;
+      color: #18181b;
+    }
+    input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #d4d4d8;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .gallery-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .gallery-item {
+      flex: 0 0 auto;
+      background: #fff;
+      border-radius: 10px;
+      padding: 6px;
+      text-align: center;
+      font-size: 11px;
+      width: 64px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .gallery-item img {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto 4px;
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fff;
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .app-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .app-info img {
+      width: 46px;
+      height: 46px;
+      border-radius: 11px;
+      object-fit: contain;
+    }
+    .label {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pkg {
+      font-size: 12px;
+      color: #71717a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      color: #15803d;
+      background: #dcfce7;
+      padding: 2px 6px;
+      border-radius: 6px;
+      margin-top: 2px;
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+    }
+    select {
+      max-width: 110px;
+      border-radius: 8px;
+      border: 1px solid #d4d4d8;
+      padding: 6px;
+      font-size: 12px;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button onclick="pickIcons()">Загрузить иконки из галереи</button>
+    <button class="secondary" onclick="refreshAll()">Обновить</button>
+  </div>
+
+  <div id="customStrip" class="gallery-strip"></div>
+
+  <input id="search" type="text" placeholder="Поиск по названию или пакету..." oninput="renderApps()" />
+  <div id="appsList"></div>
+
+  <input id="filePicker" type="file" accept="image/*" multiple style="display:none" />
+
+  <script>
+    let apps = [];
+    let customIcons = [];
+
+    function pickIcons() {
+      document.getElementById("filePicker").click();
+    }
+
+    function refreshAll() {
+      if (!window.AndroidBridge) return;
+      customIcons = JSON.parse(AndroidBridge.getCustomIconsJson() || "[]");
+      apps = JSON.parse(AndroidBridge.getAppsJson() || "[]");
+      renderCustomStrip();
+      renderApps();
+    }
+
+    function renderCustomStrip() {
+      const strip = document.getElementById("customStrip");
+      strip.innerHTML = "";
+      for (const ic of customIcons) {
+        const div = document.createElement("div");
+        div.className = "gallery-item";
+        const img = document.createElement("img");
+        img.src = "data:image/png;base64," + ic.iconBase64;
+        const cap = document.createElement("div");
+        cap.textContent = ic.name || "icon";
+        cap.style.overflow = "hidden";
+        cap.style.textOverflow = "ellipsis";
+        div.appendChild(img);
+        div.appendChild(cap);
+        strip.appendChild(div);
+      }
+    }
+
+    function renderApps() {
+      const q = (document.getElementById("search").value || "").toLowerCase().trim();
+      const container = document.getElementById("appsList");
+      container.innerHTML = "";
+
+      const filtered = apps.filter(a =>
+        a.label.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q)
+      );
+
+      for (const app of filtered) {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const info = document.createElement("div");
+        info.className = "app-info";
+
+        const img = document.createElement("img");
+        img.src = "data:image/png;base64," + app.iconBase64;
+        img.alt = app.label;
+
+        const textWrap = document.createElement("div");
+        textWrap.style.minWidth = "0";
+        const title = document.createElement("div");
+        title.className = "label";
+        title.textContent = app.label;
+
+        const pkg = document.createElement("div");
+        pkg.className = "pkg";
+        pkg.textContent = app.packageName;
+
+        textWrap.appendChild(title);
+        textWrap.appendChild(pkg);
+
+        if (app.matchedIconId) {
+          const badge = document.createElement("div");
+          badge.className = "badge";
+          badge.textContent = "Подобрано: " + (app.matchedIconName || "из галереи");
+          textWrap.appendChild(badge);
+        }
+
+        info.appendChild(img);
+        info.appendChild(textWrap);
+
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        if (customIcons.length > 0) {
+          const sel = document.createElement("select");
+          const defOpt = document.createElement("option");
+          defOpt.value = "";
+          defOpt.textContent = "Стандартная";
+          sel.appendChild(defOpt);
+
+          for (const ic of customIcons) {
+            const opt = document.createElement("option");
+            opt.value = ic.id;
+            opt.textContent = ic.name || ic.id.slice(0, 6);
+            if (app.matchedIconId === ic.id) opt.selected = true;
+            sel.appendChild(opt);
+          }
+          sel.onchange = () => {
+            AndroidBridge.assignIconToApp(app.packageName, sel.value);
+            refreshAll();
+          };
+          actions.appendChild(sel);
+        }
+
+        const btn = document.createElement("button");
+        btn.textContent = "Ярлык";
+        btn.onclick = () => {
+          AndroidBridge.pinShortcut(app.packageName, app.label);
+        };
+        actions.appendChild(btn);
+
+        card.appendChild(info);
+        card.appendChild(actions);
+        container.appendChild(card);
+      }
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
